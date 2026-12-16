@@ -100,4 +100,23 @@ class AlertNotificationServiceTest {
 
         verifyNoInteractions(emailService, userRepository);
     }
+
+    @Test
+    void givenStudentDeletedBeforeEmail_whenNotified_thenNoEmails() {
+        consecutive.getStudent().setDeletedAt(Instant.now());
+
+        notificationService.notifyAlerts(List.of(consecutive.getId(), total.getId()));
+
+        verifyNoInteractions(emailService, userRepository);
+    }
+
+    @Test
+    void givenAlertsResolvedBeforeEmail_whenNotified_thenNoEmails() {
+        consecutive.setStatus(AlertStatus.RESOLVED);
+        total.setStatus(AlertStatus.RESOLVED);
+
+        notificationService.notifyAlerts(List.of(consecutive.getId(), total.getId()));
+
+        verifyNoInteractions(emailService, userRepository);
+    }
 }

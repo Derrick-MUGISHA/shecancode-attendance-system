@@ -71,6 +71,22 @@ public class OutboxEventFactory {
         return buildOutboxEvent(student.getId(), EventType.STUDENT_STATUS_CHANGED, event);
     }
 
+    /**
+     * Tells the stipend service the student was deleted: their unapproved stipends are
+     * cancelled and they leave every future calculation. Sent on the status topic, with the
+     * student's (already incremented) status version, as status DELETED.
+     */
+    public OutboxEvent createStudentDeletedEvent(Student student) {
+        var event = StudentStatusChangedEvent.builder()
+                .version(student.getStatusVersion())
+                .eventId(UUID.randomUUID())
+                .studentId(student.getId())
+                .status(StudentStatusChangedEvent.DELETED)
+                .timestamp(Instant.now())
+                .build();
+        return buildOutboxEvent(student.getId(), EventType.STUDENT_STATUS_CHANGED, event);
+    }
+
     private Instant startOfDay(LocalDate date) {
         return date == null ? null : date.atStartOfDay(businessZone).toInstant();
     }
