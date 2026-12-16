@@ -34,6 +34,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /** Closed = read-only, soft delete guards, and the student status lifecycle. */
@@ -52,6 +53,8 @@ class LifecycleRulesTest {
 
     private ProgramService programService;
     private CohortService cohortService;
+    private final com.shecancode.attendence.Attendence.Repo.AttendanceAlertRepository alertRepository =
+            mock(com.shecancode.attendence.Attendence.Repo.AttendanceAlertRepository.class);
     private StudentLifeCycleService studentService;
 
     private Program program;
@@ -62,9 +65,9 @@ class LifecycleRulesTest {
         Clock clock = Clock.fixed(Instant.parse("2026-03-10T08:00:00Z"), ZoneOffset.UTC);
         programService = new ProgramService(programRepository, cohortRepository, studentRepository);
         cohortService = new CohortService(cohortRepository, programRepository, studentRepository, syncPublisher,
-                mock(com.shecancode.attendence.Attendence.Repo.AttendanceSessionRepository.class), clock);
+                mock(com.shecancode.attendence.Attendence.Repo.AttendanceSessionRepository.class), alertRepository, clock);
         studentService = new StudentLifeCycleService(studentRepository, userRepository, profileRepository,
-                profileService, scoreService, syncPublisher, clock);
+                profileService, scoreService, syncPublisher, alertRepository, clock);
 
         program = Program.builder().id(UUID.randomUUID()).programName("Backend").build();
         cohort = Cohort.builder().id(UUID.randomUUID()).cohortNumber("C1").program(program)
@@ -178,6 +181,28 @@ class LifecycleRulesTest {
             assertNotNull(s.getDeletedAt());
             assertFalse(s.getUser().isEnabled());
             verify(studentRepository, never()).delete(any(Student.class));
+        }
+
+        @Test
+        void deletedStudentIsSentToStipendServiceAndAlertsResolved() {
+            Student s = student(Status.ACTIVE);
+            int versionBefore = s.getStatusVersion();
+
+            studentService.deleteStudent(s.getId());
+
+            assertEquals(versionBefore + 1, s.getStatusVersion());
+            verify(syncPublisher).studentDeleted(any(Student.class));
+            verify(alertRepository).resolveActiveForStudent(eq(s.getId()), any(Instant.class));
+        }
+
+        @Test
+        void deletingAnEmptyCohortResolvesItsLeftoverAlerts() {
+            when(studentRepository.countByCohort_IdAndDeletedAtIsNull(cohort.getId())).thenReturn(0L);
+
+            cohortService.deleteCohort(cohort.getId());
+
+            assertNotNull(cohort.getDeletedAt());
+            verify(alertRepository).resolveActiveForCohort(eq(cohort.getId()), any(Instant.class));
         }
     }
 

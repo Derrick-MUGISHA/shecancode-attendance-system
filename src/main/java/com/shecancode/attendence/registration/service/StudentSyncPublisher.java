@@ -53,7 +53,15 @@ public class StudentSyncPublisher {
         outboxRepository.save(eventFactory.createStudentStatusChangedEvent(student));
     }
 
-    /** Re-sends every (non-deleted) student, with their status when they have dropped out. */
+    /** Tells the stipend service the student was deleted. Bump the student's status version first. */
+    public void studentDeleted(Student student) {
+        outboxRepository.save(eventFactory.createStudentDeletedEvent(student));
+    }
+
+    /**
+     * Re-sends every (non-deleted) student, with their status when they have dropped out, and
+     * the deletion of every deleted student (the stipend service ignores deletions it already has).
+     */
     @Transactional
     public int resyncAll() {
         var students = studentRepository.findByDeletedAtIsNull().stream()
@@ -63,7 +71,9 @@ public class StudentSyncPublisher {
         students.stream()
                 .filter(s -> s.getStatus() == com.shecancode.attendence.registration.Enum.Status.DROPPED_OUT)
                 .forEach(this::statusChanged);
-        log.info("Queued {} student(s) for stipend resync", students.size());
+        var deleted = studentRepository.findByDeletedAtIsNotNull();
+        deleted.forEach(this::studentDeleted);
+        log.info("Queued {} student(s) and {} deletion(s) for stipend resync", students.size(), deleted.size());
         return students.size();
     }
 

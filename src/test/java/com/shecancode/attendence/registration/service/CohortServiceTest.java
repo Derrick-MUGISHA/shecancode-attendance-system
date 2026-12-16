@@ -42,6 +42,9 @@ class CohortServiceTest {
     @Mock
     private com.shecancode.attendence.Attendence.Repo.AttendanceSessionRepository sessionRepository;
 
+    @Mock
+    private com.shecancode.attendence.Attendence.Repo.AttendanceAlertRepository alertRepository;
+
     @InjectMocks
     private CohortService cohortService;
 

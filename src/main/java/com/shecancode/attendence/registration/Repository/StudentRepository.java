@@ -37,6 +37,8 @@ public interface StudentRepository extends JpaRepository<Student, UUID>, JpaSpec
 
     List<Student> findByDeletedAtIsNull();
 
+    List<Student> findByDeletedAtIsNotNull();
+
     long countByProgram_IdAndStatusAndDeletedAtIsNull(UUID programId, Status status);
 
     long countByCohort_IdAndStatusAndDeletedAtIsNull(UUID cohortId, Status status);

@@ -1,5 +1,6 @@
 package com.shecancode.attendence.Attendence.Service;
 
+import com.shecancode.attendence.Attendence.Enum.AlertStatus;
 import com.shecancode.attendence.Attendence.Enum.AlertType;
 import com.shecancode.attendence.Attendence.Mapper.AttendanceMapper;
 import com.shecancode.attendence.Attendence.Model.AttendanceAlert;
@@ -35,9 +36,14 @@ public class AlertNotificationService {
     private final EmailService emailService;
 
     public void notifyAlerts(Collection<UUID> alertIds) {
-        List<AttendanceAlert> alerts = alertRepository.findByIdIn(alertIds);
+        List<AttendanceAlert> alerts = alertRepository.findByIdIn(alertIds).stream()
+                // Resolved in the meantime, or the student/cohort was deleted: nobody to warn.
+                .filter(a -> a.getStatus() == AlertStatus.ACTIVE
+                        && a.getStudent().getDeletedAt() == null
+                        && a.getCohort().getDeletedAt() == null)
+                .toList();
         if (alerts.isEmpty()) {
-            log.warn("No alerts found for ids {}; nothing to notify", alertIds);
+            log.info("No active alerts left for ids {}; nothing to notify", alertIds);
             return;
         }
 

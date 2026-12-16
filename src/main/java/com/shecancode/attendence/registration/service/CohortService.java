@@ -1,5 +1,6 @@
 package com.shecancode.attendence.registration.service;
 
+import com.shecancode.attendence.Attendence.Repo.AttendanceAlertRepository;
 import com.shecancode.attendence.Attendence.Repo.AttendanceSessionRepository;
 import com.shecancode.attendence.registration.Enum.LifecycleStatus;
 import com.shecancode.attendence.registration.Enum.Status;
@@ -48,16 +49,19 @@ public class CohortService {
     private final StudentRepository studentRepository;
     private final StudentSyncPublisher syncPublisher;
     private final AttendanceSessionRepository sessionRepository;
+    private final AttendanceAlertRepository alertRepository;
     private final Clock clock;
 
     public CohortService(CohortRepository cohortRepository, ProgramRepository programRepository,
                          StudentRepository studentRepository, StudentSyncPublisher syncPublisher,
-                         AttendanceSessionRepository sessionRepository, Clock clock) {
+                         AttendanceSessionRepository sessionRepository,
+                         AttendanceAlertRepository alertRepository, Clock clock) {
         this.cohortRepository = cohortRepository;
         this.programRepository = programRepository;
         this.studentRepository = studentRepository;
         this.syncPublisher = syncPublisher;
         this.sessionRepository = sessionRepository;
+        this.alertRepository = alertRepository;
         this.clock = clock;
     }
 
@@ -221,9 +225,12 @@ public class CohortService {
         if (students > 0) {
             throw new ResourceInUseException("Cohort still has " + students + " student(s); move or delete them first.");
         }
-        cohort.setDeletedAt(Instant.now());
+        Instant now = Instant.now();
+        cohort.setDeletedAt(now);
         cohortRepository.save(cohort);
-        log.info("Cohort [{}] deleted", cohortId);
+        // Students are deleted first (which resolves their alerts); this catches any left over.
+        int resolved = alertRepository.resolveActiveForCohort(cohortId, now);
+        log.info("Cohort [{}] deleted ({} active alert(s) resolved)", cohortId, resolved);
     }
 
     @Transactional(readOnly = true)

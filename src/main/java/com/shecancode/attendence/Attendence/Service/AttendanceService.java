@@ -508,8 +508,8 @@ public class AttendanceService {
     @Transactional(readOnly = true)
     public List<AttendanceAlertResponse> getAlerts(UUID cohortId, AlertStatus status) {
         List<AttendanceAlert> alerts = cohortId == null
-                ? alertRepository.findByStatusOrderByCreatedAtDesc(status)
-                : alertRepository.findByCohortIdAndStatusOrderByCreatedAtDesc(cohortId, status);
+                ? alertRepository.findVisibleByStatus(status)
+                : alertRepository.findVisibleByCohortIdAndStatus(cohortId, status);
         return alerts.stream().map(AttendanceMapper::toAlertResponse).toList();
     }
 

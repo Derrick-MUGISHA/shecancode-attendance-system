@@ -1,5 +1,6 @@
 package com.shecancode.attendence.registration.service;
 
+import com.shecancode.attendence.Attendence.Repo.AttendanceAlertRepository;
 import com.shecancode.attendence.Attendence.Service.AttendanceScoreService;
 import com.shecancode.attendence.registration.dao.StudentPlacementRequest;
 
@@ -66,6 +67,7 @@ public class StudentLifeCycleService {
     private final StudentProfileService profileService;
     private final AttendanceScoreService scoreService;
     private final StudentSyncPublisher syncPublisher;
+    private final AttendanceAlertRepository alertRepository;
     private final Clock clock;
 
     public StudentLifeCycleService(StudentRepository repository, UserRepository userRepository,
@@ -73,6 +75,7 @@ public class StudentLifeCycleService {
                                    StudentProfileService profileService,
                                    AttendanceScoreService scoreService,
                                    StudentSyncPublisher syncPublisher,
+                                   AttendanceAlertRepository alertRepository,
                                    Clock clock) {
         this.repository = repository;
         this.userRepository = userRepository;
@@ -80,6 +83,7 @@ public class StudentLifeCycleService {
         this.profileService = profileService;
         this.scoreService = scoreService;
         this.syncPublisher = syncPublisher;
+        this.alertRepository = alertRepository;
         this.clock = clock;
     }
 
@@ -171,19 +175,27 @@ public class StudentLifeCycleService {
         return StudentMapper.toDTO(repository.save(student), profile);
     }
 
-    /** Soft delete: hidden everywhere, attendance history kept, login disabled. */
+    /**
+     * Soft delete: hidden everywhere, attendance history kept, login disabled. The student's
+     * active absence alerts are resolved, and the stipend service is told so it cancels the
+     * student's unapproved stipends and stops calculating new ones.
+     */
     @Transactional
     public void deleteStudent(UUID studentId) {
         Student student = findStudent(studentId);
         requireWritable(student);
-        student.setDeletedAt(Instant.now());
+        Instant now = Instant.now();
+        student.setDeletedAt(now);
+        student.setStatusVersion(student.getStatusVersion() + 1);
         AppUser user = student.getUser();
         if (user != null) {
             user.setEnabled(false);
             userRepository.save(user);
         }
-        repository.save(student);
-        log.info("Student {} deleted", studentId);
+        Student saved = repository.save(student);
+        syncPublisher.studentDeleted(saved);
+        int resolved = alertRepository.resolveActiveForStudent(studentId, now);
+        log.info("Student {} deleted ({} active alert(s) resolved)", studentId, resolved);
     }
 
     private Student findStudent(UUID studentId) {
