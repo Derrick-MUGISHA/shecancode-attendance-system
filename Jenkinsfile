@@ -6,12 +6,12 @@
 ENVIRONMENTS = [
   production: [
     branch       : 'main',
-    host         : '',   // the EC2 Elastic IP
+    host         : '3.209.219.230',
     user         : 'ec2-user',
-    sshCredential: 'shecancode-ec2-ssh',
-    appDir       : '/home/ec2-user/shecancode-attendance-system',
+    sshCredential: 'scc-ec2-production-ssh', // the same server as the website
+    appDir       : '/home/ec2-user/backend/shecancode-attendance-system',
     healthUrl    : 'http://127.0.0.1:8085/actuator/health',
-    publicUrl    : '',   // https://.../actuator/health once HTTPS is set up
+    publicUrl    : 'https://attendance-3-209-219-230.sslip.io/actuator/health',
   ],
 ]
 
