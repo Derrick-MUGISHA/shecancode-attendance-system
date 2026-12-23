@@ -169,7 +169,7 @@ Plugins (*Manage Jenkins > Plugins*): **Pipeline**, **Pipeline: Multibranch**, *
 | Field | Value |
 |---|---|
 | Kind | SSH Username with private key |
-| ID | `shecancode-ec2-ssh` (exactly this: the `Jenkinsfile`s look for it) |
+| ID | `scc-ec2-production-ssh` (exactly this: the `Jenkinsfile`s look for it; the website job uses the same one) |
 | Username | `ec2-user` |
 | Private key | *Enter directly*, then paste the whole `shecancode-api.pem` file |
 
