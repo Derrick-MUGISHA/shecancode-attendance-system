@@ -12,6 +12,12 @@ An authenticated student can view their estimated daily stipend with `GET /api/v
 Trainers see only assigned cohorts. Cohort-specific requests are checked against the assignment, and trainer searches and program attendance reports must specify an assigned cohort. Existing trainers have no cohort access until an admin assigns them. Hibernate creates the assignment table on startup; production databases can also apply `src/main/resources/db/manual-migrations/003_trainer_cohort_assignments.sql`.
 
 
+## Keeping screens up to date
+
+`GET /api/v1/changes` (any signed-in role) returns a counter for each of `students`, `cohorts`, `programs`, `users` and `attendance`, and an `instance` id. A client asks every few seconds and re-reads only the data whose counter moved. A new `instance` means the service restarted, so everything should be re-read. It returns counters only, never data.
+
+The counters are kept in memory and rise after each commit, so they assume one running instance of the service. A new entity that screens show must be added to `ChangeTopic`.
+
 ## Shared Kafka for attendance and stipend
 
 This stack owns Kafka (`shecancode-kafka:29092` inside Docker,
